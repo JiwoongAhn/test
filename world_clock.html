@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>東京 · 서울 시계</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;400;600&family=Shippori+Mincho:wght@300;400;600&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0b0c0f;
+      --panel-seoul: #0d1117;
+      --panel-tokyo: #0f0d11;
+      --accent-seoul: #c8f0d0;
+      --accent-tokyo: #f0c8d4;
+      --text-main: #e8e4dc;
+      --text-dim: #5a5650;
+      --text-mid: #9a9490;
+      --divider: #1e1e22;
+      --glow-seoul: rgba(130, 230, 160, 0.12);
+      --glow-tokyo: rgba(230, 130, 160, 0.12);
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text-main);
+      font-family: 'DM Mono', monospace;
+      overflow: hidden;
+    }
+
+    /* Grain overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 100;
+      opacity: 0.6;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 1px 1fr;
+      height: 100vh;
+    }
+
+    .divider {
+      background: linear-gradient(to bottom,
+        transparent 0%,
+        var(--divider) 20%,
+        #2e2e34 50%,
+        var(--divider) 80%,
+        transparent 100%
+      );
+    }
+
+    .panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 36px;
+      position: relative;
+      overflow: hidden;
+      gap: 0;
+    }
+
+    /* Ambient glow */
+    .panel-seoul::before {
+      content: '';
+      position: absolute;
+      width: 360px;
+      height: 360px;
+      border-radius: 50%;
+      background: var(--glow-seoul);
+      filter: blur(80px);
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .panel-tokyo::before {
+      content: '';
+      position: absolute;
+      width: 360px;
+      height: 360px;
+      border-radius: 50%;
+      background: var(--glow-tokyo);
+      filter: blur(80px);
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    /* City label */
+    .city-label {
+      letter-spacing: 0.22em;
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: 18px;
+      font-family: 'DM Mono', monospace;
+    }
+
+    /* City name */
+    .city-name {
+      font-size: clamp(28px, 4vw, 52px);
+      font-weight: 300;
+      letter-spacing: 0.04em;
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+
+    .panel-seoul .city-name {
+      font-family: 'Noto Serif KR', serif;
+      color: #e2f0e6;
+    }
+
+    .panel-tokyo .city-name {
+      font-family: 'Shippori Mincho', serif;
+      color: #f0e2e6;
+    }
+
+    /* Time display */
+    .time {
+      font-family: 'DM Mono', monospace;
+      font-size: clamp(52px, 7.5vw, 112px);
+      font-weight: 300;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      margin: 28px 0 12px;
+      tab-size: 4;
+    }
+
+    .panel-seoul .time { color: var(--accent-seoul); }
+    .panel-tokyo .time { color: var(--accent-tokyo); }
+
+    .time .colon {
+      display: inline-block;
+      animation: blink 1s step-end infinite;
+      opacity: 1;
+      margin: 0 2px;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.15; }
+    }
+
+    /* Seconds */
+    .seconds {
+      font-family: 'DM Mono', monospace;
+      font-size: clamp(14px, 2vw, 22px);
+      font-weight: 300;
+      letter-spacing: 0.1em;
+      color: var(--text-mid);
+      margin-bottom: 32px;
+    }
+
+    /* Analog clock */
+    .analog-wrap {
+      margin: 20px 0 28px;
+    }
+
+    .analog-clock {
+      width: clamp(80px, 10vw, 130px);
+      height: clamp(80px, 10vw, 130px);
+    }
+
+    .clock-face {
+      fill: none;
+      stroke-width: 1;
+    }
+
+    .panel-seoul .clock-face { stroke: #2a3a2e; }
+    .panel-tokyo .clock-face { stroke: #3a2a30; }
+
+    .tick { stroke-width: 0.5; }
+    .panel-seoul .tick { stroke: #3a5040; }
+    .panel-tokyo .tick { stroke: #503a40; }
+
+    .tick-major { stroke-width: 1.2; }
+
+    .hand-hour, .hand-minute, .hand-second {
+      stroke-linecap: round;
+      transform-origin: 50% 50%;
+    }
+
+    .panel-seoul .hand-hour   { stroke: #c8f0d0; stroke-width: 2.5; }
+    .panel-seoul .hand-minute { stroke: #90d4a0; stroke-width: 1.5; }
+    .panel-seoul .hand-second { stroke: #50c870; stroke-width: 1; }
+    .panel-tokyo .hand-hour   { stroke: #f0c8d4; stroke-width: 2.5; }
+    .panel-tokyo .hand-minute { stroke: #d49090; stroke-width: 1.5; }
+    .panel-tokyo .hand-second { stroke: #c85070; stroke-width: 1; }
+
+    .center-dot {
+      r: 2.5;
+    }
+    .panel-seoul .center-dot { fill: var(--accent-seoul); }
+    .panel-tokyo .center-dot { fill: var(--accent-tokyo); }
+
+    /* Meta info */
+    .meta {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .date-str {
+      font-size: 11px;
+      color: var(--text-mid);
+      letter-spacing: 0.14em;
+    }
+
+    .tz-badge {
+      font-size: 9px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 20px;
+      margin-top: 4px;
+    }
+
+    .panel-seoul .tz-badge {
+      background: rgba(140, 220, 160, 0.08);
+      border: 1px solid rgba(140, 220, 160, 0.18);
+      color: #80b890;
+    }
+
+    .panel-tokyo .tz-badge {
+      background: rgba(220, 140, 160, 0.08);
+      border: 1px solid rgba(220, 140, 160, 0.18);
+      color: #b88090;
+    }
+
+    /* Top decoration lines */
+    .deco-line {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 1px;
+      height: 48px;
+    }
+
+    .panel-seoul .deco-line { background: linear-gradient(to bottom, var(--accent-seoul), transparent); opacity: 0.25; }
+    .panel-tokyo .deco-line { background: linear-gradient(to bottom, var(--accent-tokyo), transparent); opacity: 0.25; }
+
+    .deco-line-bottom {
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 1px;
+      height: 48px;
+    }
+
+    .panel-seoul .deco-line-bottom { background: linear-gradient(to top, var(--accent-seoul), transparent); opacity: 0.12; }
+    .panel-tokyo .deco-line-bottom { background: linear-gradient(to top, var(--accent-tokyo), transparent); opacity: 0.12; }
+
+    /* Fade-in animation */
+    .panel { animation: fadeUp 0.9s ease both; }
+    .panel-tokyo { animation-delay: 0.12s; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 600px) {
+      .layout {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr 1px 1fr;
+        overflow-y: auto;
+        height: 100dvh;
+      }
+
+      .divider {
+        width: 100%;
+        height: 1px;
+        background: linear-gradient(to right,
+          transparent 0%, var(--divider) 20%, #2e2e34 50%, var(--divider) 80%, transparent 100%
+        );
+      }
+
+      .panel {
+        padding: 36px 24px;
+      }
+
+      .deco-line, .deco-line-bottom { display: none; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- Seoul -->
+  <div class="panel panel-seoul">
+    <div class="deco-line"></div>
+    <div class="city-label">Republic of Korea</div>
+    <div class="city-name">서울</div>
+
+    <div class="time" id="seoul-time">
+      <span id="s-h">--</span><span class="colon">:</span><span id="s-m">--</span>
+    </div>
+    <div class="seconds" id="seoul-sec">-- sec</div>
+
+    <div class="analog-wrap">
+      <svg class="analog-clock" id="seoul-clock" viewBox="0 0 100 100">
+        <circle class="clock-face" cx="50" cy="50" r="46"/>
+        <!-- Ticks -->
+        <g id="seoul-ticks"></g>
+        <!-- Hands -->
+        <line class="hand-hour"   id="s-hour"   x1="50" y1="50" x2="50" y2="24"/>
+        <line class="hand-minute" id="s-minute" x1="50" y1="50" x2="50" y2="18"/>
+        <line class="hand-second" id="s-second" x1="50" y1="56" x2="50" y2="15"/>
+        <circle class="center-dot" cx="50" cy="50"/>
+      </svg>
+    </div>
+
+    <div class="meta">
+      <div class="date-str" id="seoul-date">---</div>
+      <div class="tz-badge">UTC +9 · KST</div>
+    </div>
+    <div class="deco-line-bottom"></div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Tokyo -->
+  <div class="panel panel-tokyo">
+    <div class="deco-line"></div>
+    <div class="city-label">Japan</div>
+    <div class="city-name">東京</div>
+
+    <div class="time" id="tokyo-time">
+      <span id="t-h">--</span><span class="colon">:</span><span id="t-m">--</span>
+    </div>
+    <div class="seconds" id="tokyo-sec">-- sec</div>
+
+    <div class="analog-wrap">
+      <svg class="analog-clock" id="tokyo-clock" viewBox="0 0 100 100">
+        <circle class="clock-face" cx="50" cy="50" r="46"/>
+        <g id="tokyo-ticks"></g>
+        <line class="hand-hour"   id="t-hour"   x1="50" y1="50" x2="50" y2="24"/>
+        <line class="hand-minute" id="t-minute" x1="50" y1="50" x2="50" y2="18"/>
+        <line class="hand-second" id="t-second" x1="50" y1="56" x2="50" y2="15"/>
+        <circle class="center-dot" cx="50" cy="50"/>
+      </svg>
+    </div>
+
+    <div class="meta">
+      <div class="date-str" id="tokyo-date">---</div>
+      <div class="tz-badge">UTC +9 · JST</div>
+    </div>
+    <div class="deco-line-bottom"></div>
+  </div>
+
+</div>
+
+<script>
+  const pad = n => String(n).padStart(2, '0');
+
+  const DAYS_KO = ['일요일','월요일','화요일','수요일','목요일','금요일','토요일'];
+  const DAYS_JA = ['日曜日','月曜日','火曜日','水曜日','木曜日','金曜日','土曜日'];
+  const MONTHS_KO = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+  const MONTHS_JA = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+
+  // Generate ticks for analog clock
+  function buildTicks(groupId, hourColor, minColor) {
+    const g = document.getElementById(groupId);
+    for (let i = 0; i < 60; i++) {
+      const angle = i * 6;
+      const rad = (angle - 90) * Math.PI / 180;
+      const isMajor = i % 5 === 0;
+      const r1 = isMajor ? 38 : 41;
+      const r2 = 46;
+      const x1 = 50 + r1 * Math.cos(rad);
+      const y1 = 50 + r1 * Math.sin(rad);
+      const x2 = 50 + r2 * Math.cos(rad);
+      const y2 = 50 + r2 * Math.sin(rad);
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', x1); line.setAttribute('y1', y1);
+      line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+      line.setAttribute('class', isMajor ? 'tick tick-major' : 'tick');
+      g.appendChild(line);
+    }
+  }
+
+  buildTicks('seoul-ticks');
+  buildTicks('tokyo-ticks');
+
+  function rotateHand(el, deg) {
+    el.setAttribute('transform', `rotate(${deg}, 50, 50)`);
+  }
+
+  function updateClock(tz, prefix, daysArr, monthsArr) {
+    const now = new Date(new Date().toLocaleString('en-US', { timeZone: tz }));
+    const h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
+
+    // Digital
+    document.getElementById(`${prefix}-h`).textContent = pad(h);
+    document.getElementById(`${prefix}-m`).textContent = pad(m);
+    document.getElementById(`${prefix}ec`).textContent = pad(s) + ' sec';
+
+    // Date
+    const month = monthsArr[now.getMonth()];
+    const day   = now.getDate();
+    const dow   = daysArr[now.getDay()];
+    const year  = now.getFullYear();
+    document.getElementById(`${prefix}-date`).textContent = `${year}년 ${month} ${day}일 ${dow}`.replace('년 ', prefix === 't' ? `年 ` : `년 `);
+
+    // Analog
+    const secDeg  = s * 6;
+    const minDeg  = m * 6 + s * 0.1;
+    const hourDeg = (h % 12) * 30 + m * 0.5;
+
+    rotateHand(document.getElementById(`${prefix}-hour`),   hourDeg);
+    rotateHand(document.getElementById(`${prefix}-minute`), minDeg);
+    rotateHand(document.getElementById(`${prefix}-second`), secDeg);
+  }
+
+  function tick() {
+    updateClock('Asia/Seoul', 's', DAYS_KO, MONTHS_KO);
+    updateClock('Asia/Tokyo', 't', DAYS_JA, MONTHS_JA);
+  }
+
+  // Fix element IDs for seconds
+  document.getElementById('seoul-sec').id = 'ssec';
+  document.getElementById('tokyo-sec').id = 'tsec';
+
+  // Patch the function to use correct IDs
+  function updateClockFixed(tz, prefix, daysArr, monthsArr) {
+    const now = new Date(new Date().toLocaleString('en-US', { timeZone: tz }));
+    const h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
+
+    document.getElementById(`${prefix}-h`).textContent = pad(h);
+    document.getElementById(`${prefix}-m`).textContent = pad(m);
+    document.getElementById(`${prefix === 's' ? 'ssec' : 'tsec'}`).textContent = pad(s) + ' sec';
+
+    const year  = now.getFullYear();
+    const month = monthsArr[now.getMonth()];
+    const day   = now.getDate();
+    const dow   = daysArr[now.getDay()];
+
+    const dateEl = document.getElementById(`${prefix === 's' ? 'seoul' : 'tokyo'}-date`);
+    if (prefix === 's') {
+      dateEl.textContent = `${year}년 ${month} ${day}일 · ${dow}`;
+    } else {
+      dateEl.textContent = `${year}年 ${month} ${day}日 · ${dow}`;
+    }
+
+    const secDeg  = s * 6;
+    const minDeg  = m * 6 + s * 0.1;
+    const hourDeg = (h % 12) * 30 + m * 0.5;
+
+    rotateHand(document.getElementById(`${prefix}-hour`),   hourDeg);
+    rotateHand(document.getElementById(`${prefix}-minute`), minDeg);
+    rotateHand(document.getElementById(`${prefix}-second`), secDeg);
+  }
+
+  function tickFixed() {
+    updateClockFixed('Asia/Seoul', 's', DAYS_KO, MONTHS_KO);
+    updateClockFixed('Asia/Tokyo', 't', DAYS_JA, MONTHS_JA);
+  }
+
+  tickFixed();
+  setInterval(tickFixed, 1000);
+</script>
+</body>
+</html>
